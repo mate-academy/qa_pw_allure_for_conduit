@@ -1,34 +1,44 @@
-import { test as base } from '@playwright/test';
+import { test as base, BrowserContext, Page } from '@playwright/test';
 import { Logger } from '../../src/common/logger/Logger';
 import { generateNewUserData } from '../../src/common/testData/generateNewUserData';
 import * as allure from 'allure-js-commons';
 import { parseTestTreeHierarchy } from '../../src/common/helpers/allureHelpers';
+import { cleanAllureResultsOnce } from '../../src/common/helpers/allureResultsCleaner';
+import { User } from './fixtureTypes';
 
 export const test = base.extend<
   {
-    usersNumber;
-    contextsNumber;
-    pages;
-    user;
-    users;
-    infoTestLog;
-    addAllureTestHierarchy;
+    usersNumber: number;
+    contextsNumber: number;
+    pages: Page[];
+    user: User;
+    users: User[];
+    infoTestLog: string;
+    addAllureTestHierarchy: string;
   },
   {
-    logger;
+    logger: Logger;
+    cleanAllureResults: string;
   }
 >({
   usersNumber: [1, { option: true }],
   contextsNumber: [1, { option: true }],
   pages: async ({ browser, contextsNumber }, use) => {
-    let pages = Array(contextsNumber);
+    const contexts: BrowserContext[] = [];
+    const pages: Page[] = [];
 
     for (let i = 0; i < contextsNumber; i++) {
       const context = await browser.newContext();
 
-      pages[i] = await context.newPage();
+      contexts.push(context);
+      pages.push(await context.newPage());
     }
+
     await use(pages);
+
+    for (const context of contexts) {
+      await context.close();
+    }
   },
   user: async ({ logger }, use) => {
     const user = generateNewUserData(logger);
@@ -36,10 +46,10 @@ export const test = base.extend<
     await use(user);
   },
   users: async ({ logger, usersNumber }, use) => {
-    const users = Array(usersNumber);
+    const users: User[] = [];
 
     for (let i = 0; i < usersNumber; i++) {
-      users[i] = generateNewUserData(logger);
+      users.push(generateNewUserData(logger));
     }
 
     await use(users);
@@ -52,10 +62,20 @@ export const test = base.extend<
     },
     { scope: 'worker' },
   ],
+  cleanAllureResults: [
+    async ({ logger }, use) => {
+      // TEST_RUN_ID is set once in playwright.config.js for the whole run
+      await cleanAllureResultsOnce(process.env.TEST_RUN_ID, logger);
+
+      await use('cleanAllureResults');
+    },
+    { scope: 'worker', auto: true },
+  ],
   infoTestLog: [
     async ({ logger }, use, testInfo) => {
-      const indexOfTestSubfolderStart = testInfo.file.indexOf('/tests') + 7;
-      const fileName = testInfo.file.substring(indexOfTestSubfolderStart);
+      const filePath = testInfo.file.replaceAll('\\', '/');
+      const indexOfTestSubfolderStart = filePath.indexOf('/tests') + 7;
+      const fileName = filePath.substring(indexOfTestSubfolderStart);
 
       logger.info(`Test started: ${fileName}`);
 

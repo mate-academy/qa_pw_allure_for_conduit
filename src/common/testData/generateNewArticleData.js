@@ -1,7 +1,7 @@
 import { faker } from '@faker-js/faker';
 
 export function generateNewArticleData(logger, tagNumber = 0) {
-  const tags = Array.from({ length: tagNumber }, () => faker.lorem.word());
+  const tags = faker.helpers.uniqueArray(faker.lorem.word, tagNumber);
 
   const article = {
     title: faker.lorem.words(5),

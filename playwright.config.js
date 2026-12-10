@@ -1,5 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// One id for the whole test run: set in the main process,
+// inherited by all workers (used to clean allure-results once)
+process.env.TEST_RUN_ID ??= `${Date.now()}-${process.pid}`;
+
 /**
  * Read environment variables from file.
  * https://github.com/motdotla/dotenv
