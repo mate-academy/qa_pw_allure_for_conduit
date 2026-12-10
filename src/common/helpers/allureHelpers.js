@@ -5,10 +5,12 @@ export function parseTestTreeHierarchy(fileName, logger) {
   // Windows paths use '\', so normalize them to '/' first
   const normalizedFileName = fileName.replaceAll('\\', '/');
 
+  // The last part is always the test file name (.spec.js, .spec.ts, etc.),
+  // so it is removed and only the folders are left
   const folders = normalizedFileName
     .substring(normalizedFileName.indexOf(testFolder) + testFolder.length)
     .split('/')
-    .filter(part => !part.endsWith('.spec.js'));
+    .slice(0, -1);
 
   const attributes = folders.map(folder =>
     capitalize(camelCaseToPhrase(folder)),
