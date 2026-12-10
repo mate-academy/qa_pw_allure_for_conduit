@@ -2,18 +2,17 @@ import { camelCaseToPhrase, capitalize } from './stringHelpers';
 
 export function parseTestTreeHierarchy(fileName, logger) {
   const testFolder = 'tests/';
+  // Windows paths use '\', so normalize them to '/' first
+  const normalizedFileName = fileName.replaceAll('\\', '/');
 
-  const attributesCamelCase = fileName
-    .substring(fileName.indexOf(testFolder) + testFolder.length)
-    .split('/');
+  const folders = normalizedFileName
+    .substring(normalizedFileName.indexOf(testFolder) + testFolder.length)
+    .split('/')
+    .filter(part => !part.endsWith('.spec.js'));
 
-  let attributes = attributesCamelCase.map(attribute =>
-    capitalize(camelCaseToPhrase(attribute)),
+  const attributes = folders.map(folder =>
+    capitalize(camelCaseToPhrase(folder)),
   );
-
-  if (attributes[2].includes('.spec.js')) {
-    attributes = attributes.slice(0, 2);
-  }
 
   logger.debug(`Parsed test hierarchy: ${JSON.stringify(attributes)}`);
 

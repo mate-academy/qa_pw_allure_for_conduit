@@ -1,34 +1,45 @@
-import { test as base } from '@playwright/test';
+import fs from 'fs';
+import path from 'path';
+import { test as base, BrowserContext, Page } from '@playwright/test';
 import { Logger } from '../../src/common/logger/Logger';
 import { generateNewUserData } from '../../src/common/testData/generateNewUserData';
 import * as allure from 'allure-js-commons';
 import { parseTestTreeHierarchy } from '../../src/common/helpers/allureHelpers';
+import { User } from './fixtureTypes';
 
 export const test = base.extend<
   {
-    usersNumber;
-    contextsNumber;
-    pages;
-    user;
-    users;
-    infoTestLog;
-    addAllureTestHierarchy;
+    usersNumber: number;
+    contextsNumber: number;
+    pages: Page[];
+    user: User;
+    users: User[];
+    infoTestLog: string;
+    addAllureTestHierarchy: string;
   },
   {
-    logger;
+    logger: Logger;
+    cleanAllureResults: string;
   }
 >({
   usersNumber: [1, { option: true }],
   contextsNumber: [1, { option: true }],
   pages: async ({ browser, contextsNumber }, use) => {
-    let pages = Array(contextsNumber);
+    const contexts: BrowserContext[] = [];
+    const pages: Page[] = [];
 
     for (let i = 0; i < contextsNumber; i++) {
       const context = await browser.newContext();
 
-      pages[i] = await context.newPage();
+      contexts.push(context);
+      pages.push(await context.newPage());
     }
+
     await use(pages);
+
+    for (const context of contexts) {
+      await context.close();
+    }
   },
   user: async ({ logger }, use) => {
     const user = generateNewUserData(logger);
@@ -36,10 +47,10 @@ export const test = base.extend<
     await use(user);
   },
   users: async ({ logger, usersNumber }, use) => {
-    const users = Array(usersNumber);
+    const users: User[] = [];
 
     for (let i = 0; i < usersNumber; i++) {
-      users[i] = generateNewUserData(logger);
+      users.push(generateNewUserData(logger));
     }
 
     await use(users);
@@ -52,10 +63,26 @@ export const test = base.extend<
     },
     { scope: 'worker' },
   ],
+  cleanAllureResults: [
+    async ({ logger }, use, workerInfo) => {
+      // A new worker starts after every failed test, so only the first
+      // worker cleans the folder to keep results of earlier tests
+      if (workerInfo.workerIndex === 0) {
+        const allureResultsDir = path.join(process.cwd(), 'allure-results');
+
+        fs.rmSync(allureResultsDir, { recursive: true, force: true });
+        logger.info(`Deleted folder: ${allureResultsDir}`);
+      }
+
+      await use('cleanAllureResults');
+    },
+    { scope: 'worker', auto: true },
+  ],
   infoTestLog: [
     async ({ logger }, use, testInfo) => {
-      const indexOfTestSubfolderStart = testInfo.file.indexOf('/tests') + 7;
-      const fileName = testInfo.file.substring(indexOfTestSubfolderStart);
+      const filePath = testInfo.file.replaceAll('\\', '/');
+      const indexOfTestSubfolderStart = filePath.indexOf('/tests') + 7;
+      const fileName = filePath.substring(indexOfTestSubfolderStart);
 
       logger.info(`Test started: ${fileName}`);
 

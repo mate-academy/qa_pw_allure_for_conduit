@@ -8,11 +8,14 @@ export class ViewArticlePage {
   }
 
   authorLinkInArticleHeader(username) {
-    return this.page.getByRole('link', { username }).first();
+    return this.page.getByRole('link', { name: username, exact: true }).first();
   }
 
+  // Exact match, so tag 'ab' does not match tag 'laboriosam'
   tagListItem(tagName) {
-    return this.page.getByRole('listitem').filter({ hasText: tagName });
+    return this.page
+      .getByRole('listitem')
+      .filter({ hasText: new RegExp(`^${tagName}$`) });
   }
 
   async step(title, stepToRun) {
