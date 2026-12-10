@@ -1,10 +1,9 @@
-import fs from 'fs';
-import path from 'path';
 import { test as base, BrowserContext, Page } from '@playwright/test';
 import { Logger } from '../../src/common/logger/Logger';
 import { generateNewUserData } from '../../src/common/testData/generateNewUserData';
 import * as allure from 'allure-js-commons';
 import { parseTestTreeHierarchy } from '../../src/common/helpers/allureHelpers';
+import { cleanAllureResultsOnce } from '../../src/common/helpers/allureResultsCleaner';
 import { User } from './fixtureTypes';
 
 export const test = base.extend<
@@ -64,15 +63,9 @@ export const test = base.extend<
     { scope: 'worker' },
   ],
   cleanAllureResults: [
-    async ({ logger }, use, workerInfo) => {
-      // A new worker starts after every failed test, so only the first
-      // worker cleans the folder to keep results of earlier tests
-      if (workerInfo.workerIndex === 0) {
-        const allureResultsDir = path.join(process.cwd(), 'allure-results');
-
-        fs.rmSync(allureResultsDir, { recursive: true, force: true });
-        logger.info(`Deleted folder: ${allureResultsDir}`);
-      }
+    async ({ logger }, use) => {
+      // TEST_RUN_ID is set once in playwright.config.js for the whole run
+      await cleanAllureResultsOnce(process.env.TEST_RUN_ID, logger);
 
       await use('cleanAllureResults');
     },
